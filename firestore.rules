@@ -1,0 +1,239 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Bloqueio padrão global
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Funções Auxiliares ===
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return hasUserProfile() && ('active' in currentUserData()) && currentUserData().active == true;
+    }
+
+    function isCoordinator() {
+      return isActiveUser() && ('role' in currentUserData()) && currentUserData().role == 'coordenador';
+    }
+
+    function isCollaborator() {
+      return isActiveUser() && ('role' in currentUserData()) && currentUserData().role == 'colaborador';
+    }
+
+    function isHttpUrl(val) {
+      return val is string && val.size() >= 10 && val.size() <= 2000 && val.matches('^https?://.+');
+    }
+
+    function isNullableHttpUrl(val) {
+      return val == null || isHttpUrl(val);
+    }
+
+    function isNullableString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isNullableTimestamp(val) {
+      return val == null || val is timestamp;
+    }
+
+    // === Validação de Usuário ===
+    function isValidUser(data) {
+      return data.keys().hasAll(['name', 'email', 'role', 'active', 'mustChangePassword', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'role', 'active', 'mustChangePassword', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.role in ['coordenador', 'colaborador']
+        && data.active is bool
+        && data.mustChangePassword is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // === Validação de Site ===
+    function isValidSite(data) {
+      return data.keys().hasAll([
+          'ocSitePre', 'enderecoId', 'siteId', 'reg', 'uf', 'cidade',
+          'projeto', 'detentora', 'tipoDoc', 'prioridadeHomero', 'planEntrega',
+          'dedupKey', 'executorId', 'executorName', 'executorEmail',
+          'demandadoEm', 'linkVistoria', 'talonViewStatus', 'talonViewData',
+          'tssrStatus', 'tssrData', 'linkProjeto', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ocSitePre', 'enderecoId', 'siteId', 'reg', 'uf', 'cidade',
+          'projeto', 'detentora', 'tipoDoc', 'prioridadeHomero', 'planEntrega',
+          'dedupKey', 'executorId', 'executorName', 'executorEmail',
+          'demandadoEm', 'linkVistoria', 'talonViewStatus', 'talonViewData',
+          'tssrStatus', 'tssrData', 'linkProjeto', 'createdAt', 'updatedAt'
+        ])
+        && data.ocSitePre is string && data.ocSitePre.size() <= 100
+        && data.enderecoId is string && data.enderecoId.size() <= 100
+        && data.siteId is string && data.siteId.size() >= 1 && data.siteId.size() <= 100
+        && data.reg is string && data.reg.size() <= 60
+        && data.uf is string && data.uf.size() <= 20
+        && data.cidade is string && data.cidade.size() <= 120
+        && data.projeto is string && data.projeto.size() >= 1 && data.projeto.size() <= 120
+        && data.detentora is string && data.detentora.size() <= 120
+        && data.tipoDoc is string && data.tipoDoc.size() <= 100
+        && data.prioridadeHomero is string && data.prioridadeHomero.size() <= 60
+        && data.planEntrega is string && data.planEntrega.size() <= 10
+        && (data.planEntrega == '' || data.planEntrega.matches('^\\d{4}-\\d{2}-\\d{2}$'))
+        && data.dedupKey is string && data.dedupKey.size() >= 3 && data.dedupKey.size() <= 340
+        && isNullableString(data.executorId, 128)
+        && isNullableString(data.executorName, 120)
+        && isNullableString(data.executorEmail, 160)
+        && isNullableTimestamp(data.demandadoEm)
+        && isNullableHttpUrl(data.linkVistoria)
+        && data.talonViewStatus in ['Pendente', 'Entregue']
+        && isNullableTimestamp(data.talonViewData)
+        && (
+          (data.talonViewStatus == 'Pendente' && data.talonViewData == null) ||
+          (data.talonViewStatus == 'Entregue' && data.talonViewData is timestamp)
+        )
+        && data.tssrStatus in ['Pendente', 'Entregue']
+        && isNullableTimestamp(data.tssrData)
+        && isNullableHttpUrl(data.linkProjeto)
+        && (
+          (data.tssrStatus == 'Pendente' && data.tssrData == null) ||
+          (data.tssrStatus == 'Entregue' && data.tssrData is timestamp && isHttpUrl(data.linkProjeto))
+        )
+        && (
+          (data.executorId == null && data.executorName == null && data.executorEmail == null && data.demandadoEm == null && data.linkVistoria == null) ||
+          (data.executorId is string && data.executorId.size() >= 1 && data.executorName is string && data.executorName.size() >= 1 && data.executorEmail is string && data.executorEmail.size() >= 5 && data.demandadoEm is timestamp && isHttpUrl(data.linkVistoria))
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validTalonTimestampOnUpdate() {
+      return (
+        (incoming().talonViewStatus == existing().talonViewStatus && incoming().talonViewData == existing().talonViewData) ||
+        (incoming().talonViewStatus == 'Entregue' && existing().talonViewStatus == 'Pendente' && incoming().talonViewData == request.time) ||
+        (incoming().talonViewStatus == 'Pendente' && existing().talonViewStatus == 'Entregue' && incoming().talonViewData == null)
+      );
+    }
+
+    function validTssrTimestampOnUpdate() {
+      return (
+        (incoming().tssrStatus == existing().tssrStatus && incoming().tssrData == existing().tssrData) ||
+        (incoming().tssrStatus == 'Entregue' && existing().tssrStatus == 'Pendente' && incoming().tssrData == request.time) ||
+        (incoming().tssrStatus == 'Pendente' && existing().tssrStatus == 'Entregue' && incoming().tssrData == null)
+      );
+    }
+
+    // === Coleção: users ===
+    match /users/{userId} {
+      // Usuário lê o próprio perfil (mesmo durante primeiro acesso/verificação); coordenador lê todos
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isCoordinator());
+      allow list: if isCoordinator();
+
+      // Apenas coordenador cria novos usuários (não existe auto-cadastro)
+      allow create: if isCoordinator()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Coordenador atualiza dados cadastrais; usuário próprio só conclui troca obrigatória de senha
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().email == existing().email
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isCoordinator()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'active', 'mustChangePassword', 'updatedAt'])
+          ) || (
+            isActiveUser()
+            && request.auth.uid == userId
+            && existing().mustChangePassword == true
+            && incoming().mustChangePassword == false
+            && incoming().diff(existing()).affectedKeys().hasOnly(['mustChangePassword', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // === Coleção: sites ===
+    match /sites/{siteDocId} {
+      // Colaborador lê apenas os sites demandados para ele; coordenador lê todos
+      allow get: if isValidId(siteDocId) && (
+        isCoordinator() ||
+        (isCollaborator() && existing().executorId == request.auth.uid)
+      );
+
+      allow list: if isCoordinator() || (isCollaborator() && resource.data.executorId == request.auth.uid);
+
+      // Importação somente acrescenta (apenas coordenador, sempre inicia sem demanda e pendente)
+      allow create: if isCoordinator()
+        && isValidId(siteDocId)
+        && isValidSite(incoming())
+        && incoming().executorId == null
+        && incoming().talonViewStatus == 'Pendente'
+        && incoming().tssrStatus == 'Pendente'
+        && incoming().linkProjeto == null
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Atualização diferenciada por perfil
+      allow update: if isValidId(siteDocId)
+        && isValidSite(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && validTalonTimestampOnUpdate()
+        && validTssrTimestampOnUpdate()
+        && (
+          (
+            // Coordenador: gerencia demanda, link da vistoria e também pode corrigir status/link do projeto
+            isCoordinator()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'executorId', 'executorName', 'executorEmail', 'demandadoEm',
+              'linkVistoria', 'planEntrega', 'talonViewStatus', 'talonViewData',
+              'tssrStatus', 'tssrData', 'linkProjeto', 'updatedAt'
+            ])
+            && (
+              incoming().executorId == null ||
+              incoming().demandadoEm == request.time ||
+              (incoming().executorId == existing().executorId && incoming().demandadoEm == existing().demandadoEm)
+            )
+          ) || (
+            // Colaborador: altera APENAS status, datas dos status e link do projeto nos próprios sites
+            isCollaborator()
+            && existing().executorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'talonViewStatus', 'talonViewData', 'tssrStatus', 'tssrData', 'linkProjeto', 'updatedAt'
+            ])
+          )
+        );
+
+      // Nunca apagar sites importados
+      allow delete: if false;
+    }
+  }
+}

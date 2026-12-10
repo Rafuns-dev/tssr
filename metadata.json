@@ -1,0 +1,6 @@
+{
+  "name": "Demanda TSSR Entrada",
+  "description": "Sistema de controle de demandas, vistorias, TalonView e entregas TSSR Entrada integrado ao Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

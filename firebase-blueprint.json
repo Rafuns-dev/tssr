@@ -1,0 +1,127 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil de usuário autenticado do sistema Demanda TSSR Entrada.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Nome completo do usuário.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "E-mail de acesso do usuário.",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["coordenador", "colaborador"],
+          "description": "Perfil de acesso do usuário."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Indica se o usuário está ativo no sistema."
+        },
+        "mustChangePassword": {
+          "type": "boolean",
+          "description": "Indica se o usuário precisa trocar a senha inicial no primeiro acesso."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data e hora de criação no servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data e hora da última atualização no servidor."
+        }
+      },
+      "required": ["name", "email", "role", "active", "mustChangePassword", "createdAt", "updatedAt"]
+    },
+    "SiteDemand": {
+      "title": "SiteDemand",
+      "description": "Registro de site importado da planilha e controlado pelo fluxo de demandas TSSR Entrada.",
+      "type": "object",
+      "properties": {
+        "ocSitePre": { "type": "string", "maxLength": 100 },
+        "enderecoId": { "type": "string", "maxLength": 100 },
+        "siteId": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "reg": { "type": "string", "maxLength": 60 },
+        "uf": { "type": "string", "maxLength": 20 },
+        "cidade": { "type": "string", "maxLength": 120 },
+        "projeto": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "detentora": { "type": "string", "maxLength": 120 },
+        "tipoDoc": { "type": "string", "maxLength": 100 },
+        "prioridadeHomero": { "type": "string", "maxLength": 60 },
+        "planEntrega": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$"
+        },
+        "dedupKey": { "type": "string", "minLength": 3, "maxLength": 340 },
+        "executorId": { "type": "string", "maxLength": 128 },
+        "executorName": { "type": "string", "maxLength": 120 },
+        "executorEmail": { "type": "string", "maxLength": 160 },
+        "demandadoEm": { "type": "string", "format": "date-time" },
+        "linkVistoria": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^https?://.+"
+        },
+        "talonViewStatus": { "type": "string", "enum": ["Pendente", "Entregue"] },
+        "talonViewData": { "type": "string", "format": "date-time" },
+        "tssrStatus": { "type": "string", "enum": ["Pendente", "Entregue"] },
+        "tssrData": { "type": "string", "format": "date-time" },
+        "linkProjeto": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^https?://.+"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ocSitePre",
+        "enderecoId",
+        "siteId",
+        "reg",
+        "uf",
+        "cidade",
+        "projeto",
+        "detentora",
+        "tipoDoc",
+        "prioridadeHomero",
+        "planEntrega",
+        "dedupKey",
+        "executorId",
+        "executorName",
+        "executorEmail",
+        "demandadoEm",
+        "linkVistoria",
+        "talonViewStatus",
+        "talonViewData",
+        "tssrStatus",
+        "tssrData",
+        "linkProjeto",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfis de coordenadores e colaboradores criados no sistema."
+    },
+    "/sites/{siteDocId}": {
+      "schema": { "$ref": "#/entities/SiteDemand" },
+      "description": "Sites importados do Excel com controle de demanda, TalonView e TSSR Entrada."
+    }
+  }
+}
